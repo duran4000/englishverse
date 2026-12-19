@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Materials Probe</title>
+<style>body{margin:0;background:#000;color:#9ff;font:12px monospace}canvas{display:block;width:100vw;height:65vh}#s{padding:10px;white-space:pre-wrap}</style></head>
+<body>
+<canvas id="c"></canvas><div id="s">run</div>
+<script type="importmap">
+{"imports":{"three":"../vendor/three.webgpu.js","three/webgpu":"../vendor/three.webgpu.js","three/tsl":"../vendor/three.tsl.js","three/addons/":"../vendor/jsm/"}}
+</script>
+<script type="module">
+const out = m => { document.getElementById('s').textContent += "\n" + m; };
+window.__probe = { ok:false, error:'' };
+try {
+  const THREE = await import('three/webgpu');
+  const M = await import('../js/world/materials.js');
+  const { createEngine } = await import('../js/world/engine.js');
+  const canvas = document.getElementById('c');
+  const engine = await createEngine(canvas);
+  const { scene, camera } = engine;
+  window.__probe.backend = engine.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';
+
+  scene.add(M.skyDome(0x0a1b3a, 0x1f5d8c, 0x0a1220, 80));
+  scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+  const dl = new THREE.DirectionalLight(0xffe6c0, 2.2); dl.position.set(4, 9, 5); scene.add(dl);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), M.texMat(0xffffff, M.TEX.tiles(), { roughness: 0.4 }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), M.waterMat(0x2f7ba6));
+  w.rotation.x = -Math.PI / 2; w.position.set(8, 0.02, 0); scene.add(w);
+
+  const holo = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2, 1.2), M.holoMat(0x66ccff));
+  holo.position.set(-5, 1, 0); scene.add(holo);
+
+  const sign = M.signPlane("ENGLISHVERSE", 5, 1.25); sign.position.set(0, 4.4, -8); scene.add(sign);
+
+  const txt = M.makeText("Hi! Welcome to Blue Bean.\nWhat can I get for you today?", { worldHeight: 0.7 });
+  txt.position.set(0, 2.2, -3); scene.add(txt);
+
+  const glow = M.makeGlow(0xffcc66, 1.6); glow.position.set(2.4, 1.0, -2); scene.add(glow);
+  const beam = M.beam(0xffd9a0, 0.1, 1.4, 6, 0.25); beam.position.set(-2.4, 0, -3); scene.add(beam);
+
+  scene.add(M.dust(300, 20));
+  scene.add(M.stars(600, 90));
+  const rain = M.weather(900, 30, 0xbfd8ff, 'rain'); scene.add(rain);
+  const snow = M.weather(400, 25, 0xffffff, 'snow'); snow.position.set(14, 0, 0); scene.add(snow);
+
+  const poster = M.posterBoard("Coffee", "Corner Cafe · New York", 1.4, 1.8); poster.position.set(-8, 2.4, -6); scene.add(poster);
+
+  camera.position.set(0, 3.4, 9); camera.lookAt(0, 2, 0);
+
+  engine.onUpdate((dt, t) => {
+    rain.userData.update(dt, t); snow.userData.update(dt, t);
+    w.material.userData.flow.offset.y += dt * 0.04;
+    holo.rotation.y += dt * 0.4;
+  });
+  engine.autoQuality = false;
+  engine.setBlend(0.7, 0.5, 0.8);
+  engine.start();
+  window.__probe.ok = true;
+  out('ENGINE OK backend=' + window.__probe.backend);
+} catch (e) {
+  window.__probe.error = String((e && e.stack) || e);
+  out('ERROR ' + window.__probe.error);
+}
+</script>
+</body></html>

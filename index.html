@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EnglishVerse · 沉浸式英语宇宙</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ===== 3D 舞台 ===== -->
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+
+<!-- ===== 顶部 HUD ===== -->
+<header id="hud">
+  <div class="brand">
+    <span class="globe">🌍</span>
+    <div class="brand-txt">
+      <b>EnglishVerse</b>
+      <span>虚拟现实英语宇宙 · WebGPU</span>
+    </div>
+  </div>
+  <div class="hud-place" id="hudPlace">英语宇宙 · 大厅</div>
+  <div class="hud-stats">
+    <div class="stat" title="等级"><span>⭐</span><b id="statLevel">1</b></div>
+    <div class="stat xp" title="经验"><span>✦</span><b id="statXp">0</b><i class="bar"><u id="xpBar"></u></i></div>
+    <div class="stat" title="口语力"><span>🗣️</span><b id="statFluency">--</b></div>
+    <div class="stat" title="金币"><span>🪙</span><b id="statCoin">0</b></div>
+    <div class="stat" title="连续练习"><span>🔥</span><b id="statStreak">0</b></div>
+    <div class="stat fps" title="实时帧率（越高越流畅）"><span>⚡</span><b id="statFps">--</b></div>
+    <button id="btnPattern" class="icon-btn" title="句型工坊 · 12句英文解构法（解构 / 替换 / 造句）">🧩</button>
+    <button id="btnVocab" class="icon-btn" title="单词本 · 生词复习">📒</button>
+    <button id="btnProgress" class="icon-btn" title="学习文件 · 成就与统计">📊</button>
+    <button id="btnSound" class="icon-btn" title="静音（环境音 + 音效）">🔊</button>
+    <button id="btnFreeze" class="icon-btn" title="冻结程序（切走页面自动冻结 · P 键）">⏸</button>
+    <button id="btnSettings" class="icon-btn" title="设置">⚙️</button>
+    <button id="btnExit" class="icon-btn wide hidden" title="退出当前场景">← 大厅</button>
+    <button id="btnHelp" class="icon-btn" title="帮助">?</button>
+  </div>
+</header>
+
+<!-- ===== 大厅侧栏：难度 + 场景列表 ===== -->
+<aside id="sceneList">
+  <div class="sl-head">
+    <div class="sl-title">场景传送门 <span id="sceneCount">0</span></div>
+    <input id="searchInput" type="text" placeholder="搜索场景 / 角色，如 coffee、面试" autocomplete="off" />
+    <div id="countryTabs" class="country-tabs"></div>
+  </div>
+  <div class="sl-body" id="sceneBody"></div>
+</aside>
+
+<!-- ===== 任务目标面板（3D 场景内） ===== -->
+<div id="objective" class="objective hidden">
+  <div class="obj-head">
+    <span>任务目标</span>
+    <em id="objDiff">Lv1 · 生存英语</em>
+  </div>
+  <div class="obj-goal" id="objGoal"></div>
+  <ol class="obj-steps" id="objSteps"></ol>
+  <div class="obj-tip" id="objTip">WASD 走动 · 点击画面锁定鼠标后移动转向 · 走到角色前按 E 交谈</div>
+</div>
+
+<!-- ===== 3D 交互提示 ===== -->
+<div id="nearHint" class="near-hint hidden"><kbd>E</kbd><span id="nearLabel"></span></div>
+
+<!-- ===== 鼠标锁定转向（CS:GO 式） ===== -->
+<div id="crosshair" aria-hidden="true"></div>
+<div id="lockHint" class="hidden">点击画面锁定鼠标 · 移动鼠标转动视角 · Esc 释放</div>
+
+<footer id="hubTip">拖动旋转视角 · 滚轮缩放 · 点击发光的传送门进入场景 · 一切对话都要用英语</footer>
+
+<!-- ===== 3D 场景内浮标 ===== -->
+<div id="placeTag"><b></b><span></span></div>
+
+<!-- ===== 对话层（浮在 3D 场景上） ===== -->
+<section id="talkLayer" class="hidden">
+  <div class="npc-head">
+    <div class="npc-face" id="npcFace">🙂</div>
+    <div class="npc-meta">
+      <div class="npc-name" id="npcName">NPC</div>
+      <div class="npc-sub" id="npcMeta">—</div>
+    </div>
+    <div class="round-pill">
+      <span>回合</span><b id="turnNow">0</b><span>/</span><b id="turnTotal">0</b>
+      <i></i><b id="turnScore">--</b>
+    </div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="coach" id="coach">
+    <div class="coach-head">
+      <span id="coachState">…</span>
+      <div class="coach-btns">
+        <button id="btnHint" class="ghost small">提示</button>
+        <button id="btnRepeat" class="ghost small">重听</button>
+      </div>
+    </div>
+    <div class="coach-body" id="coachBody"></div>
+  </div>
+
+  <div class="talk-ctrl">
+    <button id="btnLeave" class="ghost">← 返回大厅</button>
+    <button id="btnWalk" class="ghost">🚶 在场景里走走</button>
+    <button id="btnMic" class="mic">🎙️ 按住说话</button>
+    <button id="btnType" class="ghost">⌨️ 键盘</button>
+    <div class="mic-wave" id="micWave"><i></i></div>
+    <div class="live" id="liveText">…</div>
+  </div>
+  <div class="engine-chip" id="chipASR" title="当前语音识别引擎（点击打开设置）">🎙️ 云端识别</div>
+</section>
+
+<!-- ===== 结算 / 弹层 ===== -->
+<div id="overlay" class="overlay">
+  <div class="card" id="overlayCard"></div>
+</div>
+
+<!-- ===== 目标指引（世界空间标记的屏幕投影 + 边缘箭头 + 罗盘） ===== -->
+<div id="targetPin" class="hidden"><i></i><b class="tp-dist"></b><span class="tp-label"></span></div>
+<div id="compass" class="hidden"><div class="cp-ticks"></div><div class="cp-mark"></div><div class="cp-dist"></div></div>
+
+<!-- ===== 标题页 ===== -->
+<div id="titleScreen">
+  <div class="ts-letterbox top"></div>
+  <div class="ts-center">
+    <div class="ts-globe">🌍</div>
+    <h1>ENGLISHVERSE</h1>
+    <p class="ts-sub">虚拟现实英语宇宙 · 在世界里开口说英语</p>
+    <div class="ts-menu">
+      <button id="btnStart" class="ts-btn primary">▶ 开始练习</button>
+      <button id="btnContinue" class="ts-btn hidden">↻ 继续（Lv.<span id="tsLevel">1</span>）</button>
+      <button id="btnTitleSettings" class="ts-btn">⚙️ 设置</button>
+      <button id="btnTitleHowto" class="ts-btn">? 玩法说明</button>
+    </div>
+    <div class="ts-foot" id="tsFoot">WebGPU 实时渲染 · 程序化场景与音频 · 离线可用</div>
+  </div>
+  <div class="ts-letterbox bottom"></div>
+</div>
+
+<!-- ===== 暂停菜单 ===== -->
+<div id="pauseMenu" class="hidden">
+  <div class="pm-card">
+    <h3>已暂停</h3>
+    <div class="pm-btns">
+      <button id="btnResume" class="ts-btn primary">▶ 继续练习</button>
+      <button id="btnPauseSettings" class="ts-btn">⚙️ 设置</button>
+      <button id="btnPauseHub" class="ts-btn">← 返回大厅</button>
+      <button id="btnPauseTitle" class="ts-btn">🏠 回到标题</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 设置面板 ===== -->
+<div id="settingsPanel" class="hidden">
+  <div class="sp-card">
+    <div class="sp-head"><h3>⚙️ 设置</h3><button id="btnSettingsClose" class="ghost small">关闭</button></div>
+    <div class="sp-body">
+
+      <div class="sp-sec"><b>画面</b>
+        <div class="sp-row"><label>画质档位</label>
+          <select id="setQuality"><option value="auto">自动适配</option><option value="2">高</option><option value="1">中</option><option value="0">低</option></select>
+        </div>
+      </div>
+
+      <div class="sp-sec"><b>操作</b>
+        <div class="sp-row"><label>视角</label>
+          <select id="setView"><option value="third">第三人称（过肩）</option><option value="first">第一人称</option></select>
+        </div>
+        <div class="sp-row"><label>鼠标灵敏度</label><input id="setSens" type="range" min="0.3" max="2.5" step="0.1" /><b id="setSensVal">1.0</b></div>
+      </div>
+
+      <div class="sp-sec"><b>声音</b>
+        <div class="sp-row"><label>整体音量</label><input id="setVol" type="range" min="0" max="1" step="0.05" /></div>
+        <div class="sp-row"><label>配乐音量</label><input id="setMusicVol" type="range" min="0" max="1" step="0.05" /></div>
+      </div>
+
+      <div class="sp-sec"><b>语音识别</b>
+        <div class="sp-row"><label>识别引擎</label>
+          <select id="setVoiceEngine">
+            <option value="auto">自动（推荐）</option>
+            <option value="webspeech">浏览器云端识别</option>
+            <option value="local">本地 Whisper（离线推理）</option>
+          </select>
+        </div>
+        <div class="sp-row"><label>本地模型</label>
+          <select id="setASRModel">
+            <option value="onnx-community/whisper-base">whisper-base（推荐）</option>
+            <option value="onnx-community/whisper-tiny.en">whisper-tiny.en（更快）</option>
+          </select>
+          <button id="btnASRLoad" class="ghost small">加载模型</button>
+        </div>
+        <div class="sp-bar"><i id="asrProg"></i></div>
+        <div class="sp-hint" id="asrStatus">首次使用本地识别需下载模型（约 80MB，之后离线可用）。</div>
+      </div>
+
+      <div class="sp-sec"><b>AI 教练</b>
+        <div class="sp-row"><label>启用 AI 评审</label><input id="setAIOn" type="checkbox" /><em>连接本地 / 云端大模型精评口语</em></div>
+        <div class="sp-row"><label>服务类型</label>
+          <select id="setAIMode"><option value="ollama">本地 Ollama</option><option value="openai">OpenAI 兼容接口</option></select>
+        </div>
+        <div class="sp-row"><label>服务地址</label><input id="setAIUrl" type="text" placeholder="http://127.0.0.1:11434/v1" autocomplete="off" /></div>
+        <div class="sp-row"><label>模型</label><input id="setAIModel" type="text" placeholder="qwen2.5:7b" autocomplete="off" /></div>
+        <div class="sp-row"><label>API Key</label><input id="setAIKey" type="password" placeholder="本地 Ollama 可留空" autocomplete="off" /></div>
+        <div class="sp-row"><button id="btnAITest" class="ghost small">测试连接</button><span class="sp-hint" id="aiStatus">未启用 — 教练使用本地规则引擎</span></div>
+      </div>
+
+      <div class="sp-sec"><b>数据</b>
+        <div class="sp-row"><button id="btnResetProgress" class="ghost small">重置学习文件</button><button id="btnClearVocab2" class="ghost small">清空生词本</button></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== 任务简报卡（进入场景前） ===== -->
+<div id="briefCard" class="hidden">
+  <div class="bc-card">
+    <div class="bc-flag" id="briefFlag">🇺🇸</div>
+    <h3 id="briefName">街角咖啡馆</h3>
+    <div class="bc-meta" id="briefMeta">Corner Café · 纽约 · 曼哈顿</div>
+    <div class="bc-goal"><span>任务目标</span><b id="briefGoal"></b></div>
+    <ol class="bc-steps" id="briefSteps"></ol>
+    <div class="bc-npc" id="briefNpc"></div>
+    <button id="btnBriefGo" class="ts-btn primary">开始对话 →</button>
+  </div>
+</div>
+
+<div id="wipe"></div>
+<div id="loading"><div class="ring"></div><span id="loadingText">正在生成世界…</span></div>
+<div id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/music.js"></script>
+<script src="js/mic.js"></script>
+<script src="js/asr.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/patterns.js"></script>
+<script src="js/patternEngine.js"></script>
+<script src="js/patternLab.js"></script>
+<script src="js/freeze.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.webgpu.js",
+    "three/webgpu": "./vendor/three.webgpu.js",
+    "three/tsl": "./vendor/three.tsl.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+<script type="module" src="js/world/world.js"></script>
+</body>
+</html>

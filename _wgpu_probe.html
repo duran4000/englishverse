@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>WebGPU Probe</title>
+<style>body{margin:0;background:#05070f;color:#8ff;font:14px monospace}canvas{display:block;width:100vw;height:70vh}#s{padding:12px;white-space:pre-wrap}</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="s">boosting...</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.webgpu.js",
+    "three/webgpu": "./vendor/three.webgpu.js",
+    "three/tsl": "./vendor/three.tsl.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+<script type="module">
+const log = s => { document.getElementById('s').textContent += "\n" + s; };
+window.__probe = { ok: false, backend: '?', error: '' };
+try {
+  const THREE = await import('three/webgpu');
+  const { pass } = await import('three/tsl');
+  const { bloom } = await import('three/addons/tsl/display/BloomNode.js');
+  log('three r' + THREE.REVISION + ' loaded');
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  await renderer.init();
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  renderer.setClearColor(0x05070f, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  window.__probe.backend = renderer.backend && renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl';
+  log('backend=' + window.__probe.backend);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+  camera.position.set(0, 1, 5);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+  const l = new THREE.PointLight(0x66ccff, 60, 20); l.position.set(2, 3, 2); scene.add(l);
+  const mat = new THREE.MeshStandardNodeMaterial({ color: 0x1e90ff, emissive: 0x3399ff, emissiveIntensity: 1.4, metalness: 0.9, roughness: 0.2 });
+  const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(1, 0.34, 128, 24), mat);
+  scene.add(mesh);
+  const pp = new THREE.PostProcessing(renderer);
+  const sp = pass(scene, camera);
+  const b = bloom(sp.getTextureNode('output'), 0.9, 0.5, 0.7);
+  pp.outputNode = sp.getTextureNode('output').add(b);
+  renderer.setAnimationLoop(t => {
+    mesh.rotation.y = t * 0.001;
+    mesh.rotation.x = t * 0.0004;
+    pp.render();
+  });
+  window.__probe.ok = true;
+  log('RENDER LOOP STARTED');
+} catch (e) {
+  window.__probe.error = String(e && e.stack || e);
+  log('ERROR: ' + window.__probe.error);
+}
+</script>
+</body>
+</html>
